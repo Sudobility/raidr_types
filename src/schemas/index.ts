@@ -32,6 +32,7 @@ import type {
   CrawlJobUpdateRequest,
   CrawlAuditInput,
   CrawlRecordRequest,
+  FingerprintUpsertRequest,
   JsonSchemaObject,
   SecurityEvidence,
   SecurityIssueInput,
@@ -549,6 +550,52 @@ export const crawlJobCompleteSchema = z.object({
 export const crawlJobListQuerySchema = listQuerySchema.extend({
   status: crawlJobStatusSchema.optional(),
   mode: crawlJobModeSchema.optional(),
+});
+
+// =============================================================================
+// Script fingerprints (fleet-wide dedup index)
+// =============================================================================
+
+/**
+ * A registrable (apex) domain, e.g. `example.com` or `example.co.uk`. Kept
+ * permissive on purpose: the crawler computes it with its own PSL logic and
+ * sends it, and both ends must group by the identical value or a subdomain
+ * lands in the wrong group and never matches.
+ */
+const registrableDomainSchema = z
+  .string()
+  .min(1)
+  .max(253)
+  .regex(/^[a-z0-9.-]+$/i, 'registrableDomain must be a bare host name');
+
+/** Body of `PUT /fingerprints/:origin`: a fingerprint plus its apex domain. */
+export const fingerprintUpsertSchema = z.object({
+  registrableDomain: registrableDomainSchema,
+  signature: z.string().min(1).nullable(),
+  scripts: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  apiSignature: z.string().min(1).nullable(),
+  apiEndpoints: z.number().int().nonnegative(),
+}) satisfies z.ZodType<FingerprintUpsertRequest>;
+
+/**
+ * Query of `GET /fingerprints/match`. Not `satisfies`-bound (like
+ * `listQuerySchema`): the query arrives as strings, so numbers are coerced and
+ * `scripts`/`maxAgeDays` carry defaults, which diverge from the plain type.
+ */
+export const fingerprintMatchQuerySchema = z.object({
+  origin: originSchema,
+  registrableDomain: registrableDomainSchema,
+  signature: z.string().min(1).optional(),
+  scripts: z.coerce.number().int().nonnegative().optional().default(0),
+  apiSignature: z.string().min(1).optional(),
+  maxAgeDays: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3650)
+    .optional()
+    .default(30),
 });
 
 // =============================================================================

@@ -502,6 +502,44 @@ export interface SkillCreateRequest extends SkillUpsertRequest {
   api_host: string;
 }
 
+/**
+ * Body for `PUT /fingerprints/:origin`: one crawled origin's first-page
+ * JavaScript / backend fingerprint for the fleet-wide dedup index. Hashes and
+ * counts only — no bodies, no secrets. `registrableDomain` is the apex the
+ * crawler computed (sent, never recomputed server-side, so both ends group
+ * siblings identically). `signature` is the byte identity of the first page's
+ * app scripts (null below the evidence floor); `apiSignature` is the
+ * locale-invariant identity of its backend (null below the endpoint floor).
+ */
+export interface FingerprintUpsertRequest {
+  registrableDomain: string;
+  signature: string | null;
+  scripts: number;
+  bytes: number;
+  apiSignature: string | null;
+  apiEndpoints: number;
+}
+
+/**
+ * Query for `GET /fingerprints/match`: does an earlier sibling of this apex run
+ * the same app? A match is `sameCode` (`signature` + `scripts`) or `sameApi`
+ * (`apiSignature`), within `maxAgeDays`. Numbers arrive as strings and are
+ * coerced; `scripts` defaults to 0 and `maxAgeDays` to 30 when absent.
+ */
+export interface FingerprintMatchQueryParams {
+  origin: string;
+  registrableDomain: string;
+  signature?: string;
+  scripts?: number;
+  apiSignature?: string;
+  maxAgeDays?: number;
+}
+
+/** Result of `GET /fingerprints/match`: the sibling origin, or null for none. */
+export interface FingerprintMatchResult {
+  siblingOrigin: string | null;
+}
+
 /** Body for PUT /sites/:origin. */
 export interface SiteUpsertRequest {
   title?: string;

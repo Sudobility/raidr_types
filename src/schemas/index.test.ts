@@ -477,7 +477,9 @@ describe('crawl record and security issue schemas', () => {
 
 describe('routeSchema', () => {
   it('accepts a bare query', () => {
-    expect(routeSchema.safeParse({ query: 'find a recipe' }).success).toBe(true);
+    expect(routeSchema.safeParse({ query: 'find a recipe' }).success).toBe(
+      true
+    );
   });
 
   it('accepts origin hints, caller auth and a limit', () => {
