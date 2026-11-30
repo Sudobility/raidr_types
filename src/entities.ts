@@ -4,7 +4,12 @@
  * strings in API responses.
  */
 
-import type { HttpMethod, McpManifest, McpSource } from './mcp.js';
+import type {
+  HttpMethod,
+  McpAuthStyle,
+  McpManifest,
+  McpSource,
+} from './mcp.js';
 import type {
   ApiDoc,
   BodyEncoding,
@@ -12,6 +17,7 @@ import type {
   EndpointInputSchema,
   EndpointResponse,
 } from './apidoc.js';
+import type { Usefulness } from './usefulness.js';
 
 // =============================================================================
 // Entity rows
@@ -221,6 +227,102 @@ export interface ApiExecuteResult {
   body: string;
   bodyTruncated: boolean;
   durationMs: number;
+}
+
+// =============================================================================
+// Routing (POST /route)
+// =============================================================================
+
+/** The credentials a `/route` caller holds, used to set each server's `satisfied` flag. */
+export interface RouteCallerAuth {
+  /** A signed-in user token is available (satisfies `bearer`/`cookie`/`header` user auth). */
+  hasUserToken?: boolean;
+  /** A provider API key is available (satisfies `api_key` servers). */
+  hasApiKey?: boolean;
+}
+
+/**
+ * Body of `POST /route`: a free-text request plus what the caller can
+ * authenticate with. raidr_api embeds `query`, ranks the fleet, and returns a
+ * small bundle of candidate tools; the host model makes the final pick.
+ */
+export interface RouteRequest {
+  /** The user's request in natural language; what to find tools for. */
+  query: string;
+  /**
+   * Optional domain hints (brand or host names) parsed from the request. A
+   * non-empty intersection with a server's `apiHost`/`siteOrigins` restricts to
+   * it; an empty intersection is ignored rather than zeroing results.
+   */
+  originHints?: string[];
+  /** What credentials the caller holds, so each server is marked satisfiable (auth is surfaced, never filtered). */
+  caller?: RouteCallerAuth;
+  /** Max ranked tools to return; dependencies pulled by flow expansion do not count. Default server-side. */
+  limit?: number;
+}
+
+/** Why a tool is in the bundle: ranked by relevance, or pulled as a runnable dependency. */
+export type RouteToolReason = 'ranked' | 'dependency';
+
+/** The per-component scores behind a tool's final score, for debugging and host-model ranking. */
+export interface RouteScoreBreakdown {
+  /** Hybrid request↔tool text similarity (embedding + lexical), [0,1]. */
+  simTool: number;
+  /** Usefulness multiplier applied to `simTool` (useful 1.0 … plumbing 0.15). */
+  usefulnessMultiplier: number;
+  /** Within-server normalized call-count prior, [0,1]. */
+  priorTool: number;
+  /** The parent server's Stage-1 score, min-max'd across survivors, [0,1]. */
+  serverScore: number;
+}
+
+/** How a server's credential is satisfied, and where to sign in when it is not. */
+export interface RouteServerAuth {
+  /** The manifest's `auth.style`. */
+  style: McpAuthStyle;
+  /** `api_key` when the credential is a user-supplied key, else absent. */
+  credentialType?: 'api_key';
+  /** True when the caller's supplied credentials meet this server's auth. */
+  satisfied: boolean;
+  /** Where to sign in (login URL, falling back to the first site origin); absent for `none`. */
+  domain?: string;
+  /** Human instruction for obtaining the credential (user token hint, or API-key hint). */
+  hint?: string;
+}
+
+/** One tool in the routed bundle. */
+export interface RouteTool {
+  /** `McpTool.name`, unique within its server. */
+  toolName: string;
+  description: string;
+  /** `McpToolEvidence.endpointKey` (normalized), when known. */
+  endpointKey?: string;
+  usefulness: Usefulness;
+  /** Final tool score; absent for a pulled dependency. */
+  score?: number;
+  /** The component scores behind `score`; absent for a dependency. */
+  breakdown?: RouteScoreBreakdown;
+  reason: RouteToolReason;
+}
+
+/** One server group in the routed bundle: a server, its auth, and its chosen tools. */
+export interface RouteServerGroup {
+  apiHost: string;
+  title: string;
+  description: string;
+  labels: string[];
+  /** The server's Stage-1 score, [0,1]. */
+  score: number;
+  auth: RouteServerAuth;
+  /** Ranked tools plus any pulled dependencies, most relevant first. */
+  tools: RouteTool[];
+}
+
+/** Response of `POST /route`: the ranked bundle, grouped by server, best first. */
+export interface RouteResult {
+  /** The request that was routed (echoed so clients can cache by it). */
+  query: string;
+  servers: RouteServerGroup[];
 }
 
 // =============================================================================

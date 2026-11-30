@@ -11,6 +11,7 @@ import {
   mcpManifestSchema,
   mcpToolSchema,
   originSchema,
+  routeSchema,
   securityIssueInputSchema,
   securityIssueListQuerySchema,
   siteCreateSchema,
@@ -471,5 +472,36 @@ describe('crawl record and security issue schemas', () => {
       }).success
     ).toBe(true);
     expect(crawlJobUpdateSchema.safeParse({ audit: true }).success).toBe(true);
+  });
+});
+
+describe('routeSchema', () => {
+  it('accepts a bare query', () => {
+    expect(routeSchema.safeParse({ query: 'find a recipe' }).success).toBe(true);
+  });
+
+  it('accepts origin hints, caller auth and a limit', () => {
+    expect(
+      routeSchema.safeParse({
+        query: 'book a flight',
+        originHints: ['api.example.com', 'localhost:8080'],
+        caller: { hasUserToken: true, hasApiKey: false },
+        limit: 20,
+      }).success
+    ).toBe(true);
+  });
+
+  it('rejects an empty query', () => {
+    expect(routeSchema.safeParse({ query: '' }).success).toBe(false);
+  });
+
+  it('rejects a non-host origin hint and an out-of-range limit', () => {
+    expect(
+      routeSchema.safeParse({ query: 'x', originHints: ['not a host'] }).success
+    ).toBe(false);
+    expect(routeSchema.safeParse({ query: 'x', limit: 0 }).success).toBe(false);
+    expect(routeSchema.safeParse({ query: 'x', limit: 101 }).success).toBe(
+      false
+    );
   });
 });

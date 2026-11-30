@@ -41,6 +41,8 @@ import type {
   McpTool,
   McpToolRequest,
   McpUpsertRequest,
+  RouteCallerAuth,
+  RouteRequest,
   SiteCreateRequest,
   SiteRoute,
   SiteRouteParam,
@@ -1214,3 +1216,17 @@ export const apiExecuteSchema = z.object({
   userToken: z.string().max(16384).optional(),
   apiKey: z.string().max(4096).optional(),
 }) satisfies z.ZodType<ApiExecuteRequest>;
+
+/** Credentials a `/route` caller holds; both flags optional. */
+export const routeCallerAuthSchema = z.object({
+  hasUserToken: z.boolean().optional(),
+  hasApiKey: z.boolean().optional(),
+}) satisfies z.ZodType<RouteCallerAuth>;
+
+/** Body of `POST /route`. */
+export const routeSchema = z.object({
+  query: z.string().min(1).max(4096),
+  originHints: z.array(apiHostSchema).max(32).optional(),
+  caller: routeCallerAuthSchema.optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+}) satisfies z.ZodType<RouteRequest>;
