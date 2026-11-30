@@ -11,6 +11,7 @@
  * internal names are refused.
  */
 import type { HttpMethod, McpAuth, McpManifest, McpTool } from './mcp.js';
+import type { UtcpAuth, UtcpHttpCallTemplate, UtcpTool } from './utcp.js';
 import { extractPathParams, fillPathTemplate } from './paths.js';
 
 /** Most bytes of an upstream response body a caller should keep (1 MB, raidr_api's default). */
@@ -357,6 +358,145 @@ export function buildUpstreamRequest(
   return {
     url,
     method: request.method,
+    headers,
+    ...(body !== undefined ? { body } : {}),
+  };
+}
+
+/**
+ * Place a UTCP api_key credential into a request being built. `${VAR}`
+ * placeholders in the api_key value are replaced with `secret` (the caller's
+ * own credential); as with {@link applyAuth}, an api_key with no secret sets
+ * nothing. Mutates `headers`/`query` in place.
+ *
+ * Only `api_key` is handled — the only auth raidr projects into a manual.
+ * `basic`/`oauth2` throw (a UTCP client, not this pure mapper, would handle
+ * those: basic needs base64 and oauth2 needs a token exchange).
+ */
+function applyUtcpAuth(
+  headers: Record<string, string>,
+  query: Array<[string, string]>,
+  auth: UtcpAuth | null | undefined,
+  secret: string | undefined
+): void {
+  if (!auth) return;
+  if (auth.auth_type === 'api_key') {
+    if (!secret) return;
+    const value = auth.api_key.replace(/\$\{[^}]*\}/g, secret);
+    if (auth.location === 'header') setHeader(headers, auth.var_name, value);
+    else if (auth.location === 'query') query.push([auth.var_name, value]);
+    else if (auth.location === 'cookie')
+      setHeader(headers, 'Cookie', `${auth.var_name}=${value}`);
+    return;
+  }
+  throw new McpToolInputError(
+    `UTCP auth_type "${(auth as { auth_type: string }).auth_type}" is not supported by buildUtcpRequest`
+  );
+}
+
+/**
+ * Execute a UTCP HTTP call template into the same {@link UpstreamRequest} shape
+ * as {@link buildUpstreamRequest}, so a caller can run a raidr-projected manual
+ * and reproduce the request the hosted MCP server would have made.
+ *
+ * UTCP's HTTP argument routing: `{param}` in the URL ← an input of that name
+ * (URL-encoded); the input named by `body_field` is the whole body; inputs in
+ * `header_fields` are headers (header name == input name); every other input is
+ * a query parameter (arrays repeat). `${VAR}` in the auth value is replaced with
+ * `options.secret` (the caller's own credential).
+ *
+ * Only the HTTP transport and api_key/basic auth are handled (what raidr emits).
+ * @throws McpToolInputError for a non-HTTP template, a missing path parameter,
+ *   or an unsupported auth type (e.g. oauth2, which needs a token exchange).
+ */
+export function buildUtcpRequest(
+  tool: UtcpTool,
+  args: Record<string, unknown>,
+  options: { secret?: string } = {}
+): UpstreamRequest {
+  if (tool.tool_call_template.call_template_type !== 'http') {
+    throw new McpToolInputError(
+      `tool "${tool.name}" is not an HTTP call template`
+    );
+  }
+  const http = tool.tool_call_template as UtcpHttpCallTemplate;
+  const headerFields = new Set(http.header_fields ?? []);
+  const bodyField = http.body_field ?? undefined;
+  const pathParams = new Set(extractPathParams(http.url));
+
+  let url: string;
+  try {
+    url = fillPathTemplate(http.url, args);
+  } catch (error) {
+    throw new McpToolInputError(
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+
+  // Static headers, then dynamic header_fields (case-insensitive set).
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(http.headers ?? {})) {
+    setHeader(headers, name, value);
+  }
+  for (const name of headerFields) {
+    const value = args[name];
+    if (value !== undefined && value !== null)
+      setHeader(headers, name, valueToString(value));
+  }
+
+  // Preserve any static query already on the URL; split hash/query off.
+  const hashAt = url.indexOf('#');
+  if (hashAt >= 0) url = url.slice(0, hashAt);
+  const queryAt = url.indexOf('?');
+  const staticQuery = queryAt >= 0 ? url.slice(queryAt + 1) : '';
+  if (queryAt >= 0) url = url.slice(0, queryAt);
+
+  // Every remaining input becomes a query parameter; arrays repeat.
+  const pairs: Array<[string, string]> = [];
+  for (const [name, value] of Object.entries(args)) {
+    if (pathParams.has(name) || headerFields.has(name) || name === bodyField)
+      continue;
+    if (value === undefined || value === null) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) pairs.push([name, valueToString(item)]);
+    } else {
+      pairs.push([name, valueToString(value)]);
+    }
+  }
+
+  // Body: the single body_field input, JSON or form per content_type.
+  let body: string | undefined;
+  if (bodyField !== undefined) {
+    const value = args[bodyField];
+    if (value !== undefined && value !== null) {
+      const asForm =
+        (http.content_type ?? '').includes('x-www-form-urlencoded') &&
+        typeof value === 'object';
+      if (asForm) {
+        body = encodePairs(
+          Object.entries(value as Record<string, unknown>).map(([k, v]) => [
+            k,
+            valueToString(v),
+          ])
+        );
+        setHeader(headers, 'Content-Type', 'application/x-www-form-urlencoded');
+      } else {
+        body = JSON.stringify(value);
+        setHeader(
+          headers,
+          'Content-Type',
+          http.content_type ?? 'application/json'
+        );
+      }
+    }
+  }
+
+  applyUtcpAuth(headers, pairs, http.auth, options.secret);
+
+  const query = [staticQuery, encodePairs(pairs)].filter(Boolean).join('&');
+  return {
+    url: `${url}${query ? `?${query}` : ''}`,
+    method: http.http_method,
     headers,
     ...(body !== undefined ? { body } : {}),
   };

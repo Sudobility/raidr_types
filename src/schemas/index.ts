@@ -42,6 +42,10 @@ import type {
   McpTool,
   McpToolRequest,
   McpUpsertRequest,
+  UtcpAuth,
+  UtcpCallTemplate,
+  UtcpTool,
+  UtcpManual,
   RouteCallerAuth,
   RouteRequest,
   SiteCreateRequest,
@@ -314,6 +318,79 @@ export const mcpManifestSchema = z
 export const mcpUpsertSchema = z.object({
   manifest: mcpManifestSchema,
 }) satisfies z.ZodType<McpUpsertRequest>;
+
+// ===========================================================================
+// UTCP manuals (a read projection of a manifest; see raidr_api src/utcp)
+// ===========================================================================
+
+/** A permissive JSON Schema value (`JsonSchema`): any object of keywords. */
+const jsonSchemaSchema = z.record(z.string(), z.unknown());
+
+/** `UtcpAuth`: api_key | basic | oauth2, discriminated by `auth_type`. */
+export const utcpAuthSchema = z.union([
+  z.object({
+    auth_type: z.literal('api_key'),
+    api_key: z.string(),
+    var_name: z.string().min(1),
+    location: z.enum(['header', 'query', 'cookie']),
+  }),
+  z.object({
+    auth_type: z.literal('basic'),
+    username: z.string(),
+    password: z.string(),
+  }),
+  z.object({
+    auth_type: z.literal('oauth2'),
+    token_url: z.string(),
+    client_id: z.string(),
+    client_secret: z.string(),
+    scope: z.string().nullable().optional(),
+  }),
+]) satisfies z.ZodType<UtcpAuth>;
+
+/** `UtcpCallTemplate`: the fully-typed HTTP template, or a base for pass-through transports. */
+export const utcpCallTemplateSchema = z.union([
+  z.object({
+    name: z.string().optional(),
+    call_template_type: z.literal('http'),
+    http_method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+    url: z.string(),
+    content_type: z.string().optional(),
+    auth: utcpAuthSchema.nullable().optional(),
+    headers: z.record(z.string(), z.string()).nullable().optional(),
+    body_field: z.string().nullable().optional(),
+    header_fields: z.array(z.string()).nullable().optional(),
+    allowed_communication_protocols: z.array(z.string()).nullable().optional(),
+  }),
+  z.object({
+    name: z.string().optional(),
+    call_template_type: z.string(),
+    auth: utcpAuthSchema.nullable().optional(),
+    allowed_communication_protocols: z.array(z.string()).nullable().optional(),
+  }),
+]) satisfies z.ZodType<UtcpCallTemplate>;
+
+/** `UtcpTool`. */
+export const utcpToolSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  inputs: jsonSchemaSchema,
+  outputs: jsonSchemaSchema,
+  tags: z.array(z.string()),
+  average_response_size: z.number().int().nullable().optional(),
+  tool_call_template: utcpCallTemplateSchema,
+}) satisfies z.ZodType<UtcpTool>;
+
+/**
+ * `UtcpManual`, the rule set shared by raidr_api (which projects it) and the
+ * crawler's dry run, so both agree on the wire shape. A core manual is exactly
+ * these three fields.
+ */
+export const utcpManualSchema = z.object({
+  utcp_version: z.string().min(1),
+  manual_version: z.string().min(1),
+  tools: z.array(utcpToolSchema),
+}) satisfies z.ZodType<UtcpManual>;
 
 /** Body of `PUT /skills/:apiHost`. */
 export const skillUpsertSchema = z.object({
