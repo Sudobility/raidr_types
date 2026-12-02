@@ -3,7 +3,7 @@ import { mergeLabels, toLabel } from './index';
 import {
   crawlJobEnqueueSchema,
   labelsSchema,
-  mcpListQuerySchema,
+  apiManifestListQuerySchema,
 } from './schemas/index';
 
 describe('labels', () => {
@@ -26,7 +26,8 @@ describe('labels', () => {
     expect(labelsSchema.safeParse(['Recipes']).success).toBe(false);
     expect(labelsSchema.safeParse(['a', 'a']).success).toBe(false);
     expect(
-      mcpListQuerySchema.parse({ label: 'Recipes, cooking,,bad label' }).label
+      apiManifestListQuerySchema.parse({ label: 'Recipes, cooking,,bad label' })
+        .label
     ).toEqual(['recipes', 'cooking']);
     expect(
       crawlJobEnqueueSchema.safeParse({

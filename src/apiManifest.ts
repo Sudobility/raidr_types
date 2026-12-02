@@ -1,13 +1,13 @@
 /**
- * MCP manifest: the declarative description of one API host that the hosted
- * raidr MCP server turns into tools. One manifest per API host.
+ * API manifest: the declarative description of one API host that the hosted
+ * raidr API manifest turns into tools. One manifest per API host.
  */
 import type { Usefulness } from './usefulness.js';
 
 /** A loose JSON Schema (draft 7 or 2020-12) value. */
 export type JsonSchema = Record<string, unknown>;
 
-/** A JSON Schema whose root is an object; MCP tool inputs must be this shape. */
+/** A JSON Schema whose root is an object; API tool inputs must be this shape. */
 export interface JsonSchemaObject {
   type: 'object';
   properties?: Record<string, JsonSchema>;
@@ -25,15 +25,16 @@ export interface JsonSchemaObject {
  * - `query`: `?<queryName>=<token>` (for provider API keys)
  * - `none`: the API needs no credential
  */
-export type McpAuthStyle = 'bearer' | 'header' | 'cookie' | 'query' | 'none';
+export type ApiManifestAuthStyle =
+  'bearer' | 'header' | 'cookie' | 'query' | 'none';
 
 /**
  * Credential placement for one API host. raidr stores no credentials: the
- * caller supplies one per MCP connection. The zod schema requires the
+ * caller supplies one per UTCP connection. The zod schema requires the
  * placement name for header, cookie and query styles.
  */
-export interface McpAuth {
-  style: McpAuthStyle;
+export interface ApiManifestAuth {
+  style: ApiManifestAuthStyle;
   /** An API key is supplied by the user, rather than captured by signing in. */
   credentialType?: 'api_key';
   /** Required when style is `header`. */
@@ -47,6 +48,13 @@ export interface McpAuth {
    * for header. Ignored for cookie.
    */
   tokenPrefix?: string;
+  /**
+   * Where the user obtains the credential — the provider's key/signup page or
+   * API documentation. Set by the indexer from the source it parsed, so an app
+   * can link the user straight to it. Only meaningful with `credentialType`.
+   * An http(s) URL with no credentials, query or hash.
+   */
+  keyUrl?: string;
 }
 
 /** Methods a tool may use upstream. GET never carries a body. */
@@ -55,9 +63,9 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /**
  * Maps a tool's input fields onto one HTTP request. Every field named here
  * (path placeholder, query key, header key, body field) must exist in the
- * tool's `inputSchema.properties`; `mcpToolSchema` enforces that.
+ * tool's `inputSchema.properties`; `apiManifestToolSchema` enforces that.
  */
-export interface McpToolRequest {
+export interface ApiManifestToolRequest {
   method: HttpMethod;
   /**
    * Path relative to the manifest `baseUrl`, with `{param}` placeholders.
@@ -91,14 +99,14 @@ export interface McpToolRequest {
 }
 
 /** Optional description of what the upstream returns; informational only. */
-export interface McpToolResponseHints {
+export interface ApiManifestToolResponseHints {
   contentType?: string;
   description?: string;
   example?: unknown;
 }
 
 /** Where the tool came from in the capture, so a reviewer can check it. */
-export interface McpToolEvidence {
+export interface ApiManifestToolEvidence {
   /** `METHOD /path/{template}` as produced by raidr_processor's endpointKey. */
   endpointKey: string;
   calls: number;
@@ -106,22 +114,22 @@ export interface McpToolEvidence {
   chunk?: string;
 }
 
-/** One MCP tool: a JSON Schema input plus the HTTP request it maps onto. */
-export interface McpTool {
+/** One API tool: a JSON Schema input plus the HTTP request it maps onto. */
+export interface ApiManifestTool {
   /** Unique within the manifest; `^[a-z][a-z0-9_]{1,63}$`. */
   name: string;
   description: string;
-  /** Served to MCP clients as-is; raidr_api does not convert it to zod. */
+  /** Served to UTCP clients as-is; raidr_api does not convert it to zod. */
   inputSchema: JsonSchemaObject;
-  request: McpToolRequest;
-  responseHints?: McpToolResponseHints;
-  evidence?: McpToolEvidence;
+  request: ApiManifestToolRequest;
+  responseHints?: ApiManifestToolResponseHints;
+  evidence?: ApiManifestToolEvidence;
   /** Coarse heuristic signal of likely end-user usefulness; see {@link Usefulness}. */
   usefulness?: Usefulness;
 }
 
 /** Provenance of a manifest: which capture bundle and crawler produced it. */
-export interface McpSource {
+export interface ApiManifestSource {
   bundleName: string;
   crawlerVersion: string;
   /** Who or what turned the analysis into this manifest. */
@@ -133,8 +141,8 @@ export interface McpSource {
  * The full description of one API host. Fields are camelCase because this is
  * a document stored whole in a JSONB column, not a database row.
  */
-export interface McpManifest {
-  /** Always `MCP_SCHEMA_VERSION`; the schema rejects anything else. */
+export interface ApiManifest {
+  /** Always `API_MANIFEST_SCHEMA_VERSION`; the schema rejects anything else. */
   schemaVersion: 1;
   /**
    * Primary key, e.g. `api.example.com` (a port is allowed). The schema
@@ -151,13 +159,13 @@ export interface McpManifest {
   siteOrigins: string[];
   title: string;
   description: string;
-  auth: McpAuth;
+  auth: ApiManifestAuth;
   /**
    * Non-secret headers every upstream call needs, e.g. a client version.
    * Anyone can read a manifest, so never put a credential here.
    */
   staticHeaders?: Record<string, string>;
-  tools: McpTool[];
+  tools: ApiManifestTool[];
   /**
    * What the site behind this API is about, as lowercase slugs
    * (`recipes`, `cooking`, `banking`). Lets apps pick servers by intent.
@@ -167,5 +175,5 @@ export interface McpManifest {
   version: string;
   /** ISO 8601 timestamp. */
   generatedAt: string;
-  source: McpSource;
+  source: ApiManifestSource;
 }

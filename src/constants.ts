@@ -1,15 +1,15 @@
 /**
  * Wire constants shared by raidr_api and its clients. Changing one is a
- * breaking change for every deployed MCP client configuration.
+ * breaking change for every deployed UTCP client configuration.
  */
 
-/** Header an MCP client sends so the hosted server can forward the user's site token. */
+/** Header an UTCP client sends so the hosted server can forward the user's site token. */
 export const RAIDR_TOKEN_HEADER = 'X-Raidr-Token';
 
 /**
  * Header carrying a key for raidr_api: the catalog admin write key, or an
  * entity API key (`raidr_...`). Entity keys may also travel as
- * `Authorization: Bearer raidr_...`, which is what MCP client snippets use.
+ * `Authorization: Bearer raidr_...`, which is what UTCP client snippets use.
  */
 export const RAIDR_API_KEY_HEADER = 'X-API-Key';
 
@@ -26,17 +26,17 @@ export const RAIDR_ENTITY_KEY_PREFIX = 'raidr';
  */
 export const RAIDR_SETTINGS_FILE = '~/.raidr/config.json';
 
-/** Path prefix of the hosted MCP endpoint: `${apiBaseUrl}/mcp/${apiHost}`. */
-export const MCP_PROXY_PATH = '/mcp';
+/** Path prefix of the hosted UTCP endpoint: `${apiBaseUrl}/utcp/${apiHost}`. */
+export const UTCP_PROXY_PATH = '/utcp';
 
 /**
- * Allowed shape of an MCP tool name: snake_case, 2-64 chars, letter first.
- * Enforced by `mcpToolSchema`.
+ * Allowed shape of an API tool name: snake_case, 2-64 chars, letter first.
+ * Enforced by `apiManifestToolSchema`.
  */
 export const TOOL_NAME_RE = /^[a-z][a-z0-9_]{1,63}$/;
 
-/** Current manifest schema version; `McpManifest.schemaVersion` must equal it. */
-export const MCP_SCHEMA_VERSION = 1 as const;
+/** Current manifest schema version; `ApiManifest.schemaVersion` must equal it. */
+export const API_MANIFEST_SCHEMA_VERSION = 1 as const;
 
 /** Contents of {@link RAIDR_SETTINGS_FILE}. */
 export interface RaidrSettings {
@@ -59,7 +59,7 @@ export const CRAWL_JOB_LEASE_SECONDS = 1800;
 /** A label: a lowercase slug such as `recipes` or `real-estate`. */
 export const LABEL_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-/** Most labels one site or MCP server carries. */
+/** Most labels one site or API manifest carries. */
 export const MAX_LABELS = 12;
 
 /** Most routes one site stores. */

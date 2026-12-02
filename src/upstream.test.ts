@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   CHROME_USER_AGENT,
   MAX_UPSTREAM_BYTES,
-  McpToolInputError,
+  ApiManifestToolInputError,
   UpstreamBlockedError,
   applyAuth,
   assertSafeUpstream,
   buildUpstreamRequest,
   isPrivateAddress,
   parseHttpUrl,
-  type McpManifest,
-  type McpTool,
+  type ApiManifest,
+  type ApiManifestTool,
 } from './index.js';
 
-const manifest: McpManifest = {
+const manifest: ApiManifest = {
   schemaVersion: 1,
   apiHost: 'api.example.com',
   baseUrl: 'https://api.example.com',
@@ -84,7 +84,7 @@ const manifest: McpManifest = {
   source: { bundleName: 'b.zip', crawlerVersion: '0.1.0' },
 };
 
-const tool = (name: string): McpTool =>
+const tool = (name: string): ApiManifestTool =>
   manifest.tools.find((t) => t.name === name)!;
 
 describe('buildUpstreamRequest', () => {
@@ -203,7 +203,7 @@ describe('buildUpstreamRequest', () => {
   });
 
   it('sends bodyArg as the whole body and adds the tool static headers', () => {
-    const clips: McpTool = {
+    const clips: ApiManifestTool = {
       name: 'add_clips',
       description: 'd',
       inputSchema: {
@@ -248,13 +248,13 @@ describe('buildUpstreamRequest', () => {
       'https://evil.com/{userId}',
       '/a\\b',
     ]) {
-      const evil: McpTool = {
+      const evil: ApiManifestTool = {
         ...tool('get_user'),
         request: { method: 'GET', pathTemplate },
       };
       expect(() =>
         buildUpstreamRequest(manifest, evil, { userId: '7' }, 'tok')
-      ).toThrow(McpToolInputError);
+      ).toThrow(ApiManifestToolInputError);
     }
     const otherHost = { ...manifest, baseUrl: 'https://evil.com' };
     expect(() =>
@@ -269,7 +269,7 @@ describe('buildUpstreamRequest', () => {
   });
 
   it('applies auth last, over a same-named static header', () => {
-    const m: McpManifest = {
+    const m: ApiManifest = {
       ...manifest,
       staticHeaders: { authorization: 'Basic nope' },
     };

@@ -1,5 +1,5 @@
 /**
- * A coarse, deterministic signal for whether an MCP tool is likely useful to
+ * A coarse, deterministic signal for whether an API tool is likely useful to
  * an end user, or is site infrastructure. Set on every tool by the crawler's
  * manifest writer and backfilled onto existing manifests. It is a HEURISTIC
  * over the tool's name and request path only (not its prose description, which

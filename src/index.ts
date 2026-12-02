@@ -1,6 +1,6 @@
 /**
  * @sudobility/raidr_types
- * TypeScript types for the raidr API - MCP manifests, skills and sites.
+ * TypeScript types for the raidr API - API manifest, skills and sites.
  *
  * The root export is plain types and tiny pure helpers. Zod schemas for the
  * same shapes live under `@sudobility/raidr_types/schemas` and need `zod`.
@@ -22,7 +22,7 @@ export {
   paginatedResponse,
 } from '@sudobility/types';
 
-export * from './mcp.js';
+export * from './apiManifest.js';
 export * from './utcp.js';
 export * from './usefulness.js';
 export * from './entities.js';

@@ -1,5 +1,5 @@
 /**
- * Portable mapping from an MCP tool call to the upstream HTTP request, plus
+ * Portable mapping from an API tool call to the upstream HTTP request, plus
  * the guards that keep a caller's token on the manifest's API host.
  *
  * Pure code with no `URL`, `URLSearchParams`, `Headers`, `Request`, DNS or
@@ -10,7 +10,12 @@
  * a device cannot resolve names before `fetch` does, so only literal IPs and
  * internal names are refused.
  */
-import type { HttpMethod, McpAuth, McpManifest, McpTool } from './mcp.js';
+import type {
+  HttpMethod,
+  ApiManifestAuth,
+  ApiManifest,
+  ApiManifestTool,
+} from './apiManifest.js';
 import type { UtcpAuth, UtcpHttpCallTemplate, UtcpTool } from './utcp.js';
 import { extractPathParams, fillPathTemplate } from './paths.js';
 
@@ -21,10 +26,10 @@ export const MAX_UPSTREAM_BYTES = 1_000_000;
  * The tool arguments cannot form a valid request (missing path param, path
  * off the API host). Its message is safe to show to the model.
  */
-export class McpToolInputError extends Error {
+export class ApiManifestToolInputError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'McpToolInputError';
+    this.name = 'ApiManifestToolInputError';
   }
 }
 
@@ -138,7 +143,7 @@ function setHeader(
  */
 export function applyAuth(
   headers: Record<string, string>,
-  auth: McpAuth,
+  auth: ApiManifestAuth,
   token: string | undefined
 ): void {
   if (!token || auth.style === 'none') return;
@@ -179,7 +184,7 @@ function encodePairs(pairs: Array<[string, string]>): string {
 }
 
 /**
- * The User-Agent every MCP tool call sends: desktop Chrome on macOS. Sites
+ * The User-Agent every API tool call sends: desktop Chrome on macOS. Sites
  * answer the API calls their own web pages make, and some refuse anything
  * that does not look like a browser (Vivid Seats returns 404 without it).
  */
@@ -198,11 +203,11 @@ export const CHROME_USER_AGENT =
  * `form`). Default body fields are all arguments not consumed by path, query
  * or headers. With `bodyArg`, that one argument is the whole body.
  *
- * @throws McpToolInputError when a path param is missing or the URL leaves `apiHost`.
+ * @throws ApiManifestToolInputError when a path param is missing or the URL leaves `apiHost`.
  */
 export function buildUpstreamRequest(
-  manifest: McpManifest,
-  tool: McpTool,
+  manifest: ApiManifest,
+  tool: ApiManifestTool,
   args: Record<string, unknown>,
   token: string | undefined
 ): UpstreamRequest {
@@ -212,7 +217,7 @@ export function buildUpstreamRequest(
   try {
     path = fillPathTemplate(request.pathTemplate, args);
   } catch (error) {
-    throw new McpToolInputError(
+    throw new ApiManifestToolInputError(
       error instanceof Error ? error.message : String(error)
     );
   }
@@ -222,18 +227,18 @@ export function buildUpstreamRequest(
     path.includes('://') ||
     path.includes('\\')
   ) {
-    throw new McpToolInputError(
+    throw new ApiManifestToolInputError(
       `Path "${path}" is not a path on ${manifest.apiHost}`
     );
   }
   const base = parseHttpUrl(manifest.baseUrl);
   if (!base || base.hasCredentials || base.query || base.hash) {
-    throw new McpToolInputError(
+    throw new ApiManifestToolInputError(
       `Manifest baseUrl ${manifest.baseUrl} is not a plain http(s) URL`
     );
   }
   if (base.host !== manifest.apiHost.toLowerCase()) {
-    throw new McpToolInputError(
+    throw new ApiManifestToolInputError(
       `Resolved URL ${base.protocol}://${base.host} is not on ${manifest.apiHost}`
     );
   }
@@ -389,7 +394,7 @@ function applyUtcpAuth(
       setHeader(headers, 'Cookie', `${auth.var_name}=${value}`);
     return;
   }
-  throw new McpToolInputError(
+  throw new ApiManifestToolInputError(
     `UTCP auth_type "${(auth as { auth_type: string }).auth_type}" is not supported by buildUtcpRequest`
   );
 }
@@ -397,7 +402,7 @@ function applyUtcpAuth(
 /**
  * Execute a UTCP HTTP call template into the same {@link UpstreamRequest} shape
  * as {@link buildUpstreamRequest}, so a caller can run a raidr-projected manual
- * and reproduce the request the hosted MCP server would have made.
+ * and reproduce the request the hosted API manifest would have made.
  *
  * UTCP's HTTP argument routing: `{param}` in the URL ← an input of that name
  * (URL-encoded); the input named by `body_field` is the whole body; inputs in
@@ -406,7 +411,7 @@ function applyUtcpAuth(
  * `options.secret` (the caller's own credential).
  *
  * Only the HTTP transport and api_key/basic auth are handled (what raidr emits).
- * @throws McpToolInputError for a non-HTTP template, a missing path parameter,
+ * @throws ApiManifestToolInputError for a non-HTTP template, a missing path parameter,
  *   or an unsupported auth type (e.g. oauth2, which needs a token exchange).
  */
 export function buildUtcpRequest(
@@ -415,7 +420,7 @@ export function buildUtcpRequest(
   options: { secret?: string } = {}
 ): UpstreamRequest {
   if (tool.tool_call_template.call_template_type !== 'http') {
-    throw new McpToolInputError(
+    throw new ApiManifestToolInputError(
       `tool "${tool.name}" is not an HTTP call template`
     );
   }
@@ -428,7 +433,7 @@ export function buildUtcpRequest(
   try {
     url = fillPathTemplate(http.url, args);
   } catch (error) {
-    throw new McpToolInputError(
+    throw new ApiManifestToolInputError(
       error instanceof Error ? error.message : String(error)
     );
   }
@@ -590,7 +595,7 @@ export interface SafeUpstreamOptions {
  */
 export function assertSafeUpstream(
   url: string,
-  manifest: Pick<McpManifest, 'apiHost' | 'baseUrl'>,
+  manifest: Pick<ApiManifest, 'apiHost' | 'baseUrl'>,
   options: SafeUpstreamOptions = {}
 ): void {
   const target = parseHttpUrl(url);

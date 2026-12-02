@@ -39,11 +39,11 @@ export function fillPathTemplate(
 }
 
 /**
- * Build the hosted MCP URL for an API host. Trailing slashes on `apiBaseUrl`
+ * Build the hosted UTCP URL for an API host. Trailing slashes on `apiBaseUrl`
  * are dropped and `apiHost` is URL-encoded (a port's `:` becomes `%3A`).
  */
-export function mcpProxyUrl(apiBaseUrl: string, apiHost: string): string {
-  return `${apiBaseUrl.replace(/\/+$/, '')}/mcp/${encodeURIComponent(apiHost)}`;
+export function utcpProxyUrl(apiBaseUrl: string, apiHost: string): string {
+  return `${apiBaseUrl.replace(/\/+$/, '')}/utcp/${encodeURIComponent(apiHost)}`;
 }
 
 /**

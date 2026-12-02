@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import type { McpManifest } from '../index.js';
+import type { ApiManifest } from '../index.js';
 import {
   crawlJobClaimSchema,
   crawlJobCompleteSchema,
@@ -8,8 +8,8 @@ import {
   crawlListQuerySchema,
   crawlRecordSchema,
   listQuerySchema,
-  mcpManifestSchema,
-  mcpToolSchema,
+  apiManifestSchema,
+  apiManifestToolSchema,
   originSchema,
   routeSchema,
   securityIssueInputSchema,
@@ -34,7 +34,7 @@ const tool = {
   },
 };
 
-const manifest: McpManifest = {
+const manifest: ApiManifest = {
   schemaVersion: 1,
   apiHost: 'api.example.com',
   baseUrl: 'https://api.example.com',
@@ -48,13 +48,13 @@ const manifest: McpManifest = {
   source: { bundleName: 'raidr-www.example.com.zip', crawlerVersion: '0.1.0' },
 };
 
-describe('mcpManifestSchema', () => {
+describe('apiManifestSchema', () => {
   it('accepts a valid manifest', () => {
-    expect(mcpManifestSchema.safeParse(manifest).success).toBe(true);
+    expect(apiManifestSchema.safeParse(manifest).success).toBe(true);
   });
 
   it('rejects a baseUrl on another host', () => {
-    const result = mcpManifestSchema.safeParse({
+    const result = apiManifestSchema.safeParse({
       ...manifest,
       baseUrl: 'https://other.example.com',
     });
@@ -68,11 +68,11 @@ describe('mcpManifestSchema', () => {
       'https://api.example.com/?x=1',
     ]) {
       expect(
-        mcpManifestSchema.safeParse({ ...manifest, baseUrl }).success
+        apiManifestSchema.safeParse({ ...manifest, baseUrl }).success
       ).toBe(false);
     }
     expect(
-      mcpManifestSchema.safeParse({
+      apiManifestSchema.safeParse({
         ...manifest,
         baseUrl: 'https://api.example.com/v1',
       }).success
@@ -80,7 +80,7 @@ describe('mcpManifestSchema', () => {
   });
 
   it('rejects duplicate tool names', () => {
-    const result = mcpManifestSchema.safeParse({
+    const result = apiManifestSchema.safeParse({
       ...manifest,
       tools: [tool, tool],
     });
@@ -89,27 +89,27 @@ describe('mcpManifestSchema', () => {
 
   it('requires headerName for header auth and cookieName for cookie auth', () => {
     expect(
-      mcpManifestSchema.safeParse({
+      apiManifestSchema.safeParse({
         ...manifest,
         auth: { style: 'query', credentialType: 'api_key' },
       }).success
     ).toBe(false);
     expect(
-      mcpManifestSchema.safeParse({
+      apiManifestSchema.safeParse({
         ...manifest,
         auth: { style: 'query', queryName: 'key', credentialType: 'api_key' },
       }).success
     ).toBe(true);
     expect(
-      mcpManifestSchema.safeParse({ ...manifest, auth: { style: 'header' } })
+      apiManifestSchema.safeParse({ ...manifest, auth: { style: 'header' } })
         .success
     ).toBe(false);
     expect(
-      mcpManifestSchema.safeParse({ ...manifest, auth: { style: 'cookie' } })
+      apiManifestSchema.safeParse({ ...manifest, auth: { style: 'cookie' } })
         .success
     ).toBe(false);
     expect(
-      mcpManifestSchema.safeParse({
+      apiManifestSchema.safeParse({
         ...manifest,
         auth: { style: 'cookie', cookieName: 'sid' },
       }).success
@@ -117,9 +117,9 @@ describe('mcpManifestSchema', () => {
   });
 });
 
-describe('mcpToolSchema', () => {
+describe('apiManifestToolSchema', () => {
   it('rejects path params missing from the input schema', () => {
-    const result = mcpToolSchema.safeParse({
+    const result = apiManifestToolSchema.safeParse({
       ...tool,
       request: { method: 'GET', pathTemplate: '/api/users/{userId}' },
     });
@@ -127,7 +127,7 @@ describe('mcpToolSchema', () => {
   });
 
   it('rejects query mappings for unknown fields', () => {
-    const result = mcpToolSchema.safeParse({
+    const result = apiManifestToolSchema.safeParse({
       ...tool,
       request: { ...tool.request, query: { missing: 'missing' } },
     });
@@ -141,7 +141,7 @@ describe('mcpToolSchema', () => {
       '/\\evil.com',
     ]) {
       expect(
-        mcpToolSchema.safeParse({
+        apiManifestToolSchema.safeParse({
           ...tool,
           request: { method: 'GET', pathTemplate },
           inputSchema: { type: 'object', properties: {} },
@@ -159,7 +159,7 @@ describe('mcpToolSchema', () => {
       '/:slug',
     ]) {
       expect(
-        mcpToolSchema.safeParse({
+        apiManifestToolSchema.safeParse({
           ...tool,
           request: { method: 'GET', pathTemplate },
           inputSchema: { type: 'object', properties: {} },
@@ -168,7 +168,7 @@ describe('mcpToolSchema', () => {
     }
     // A mid-segment colon (Google Places custom verb) stays valid.
     expect(
-      mcpToolSchema.safeParse({
+      apiManifestToolSchema.safeParse({
         ...tool,
         request: { method: 'POST', pathTemplate: '/v1/places:searchText' },
         inputSchema: { type: 'object', properties: {} },
@@ -177,11 +177,11 @@ describe('mcpToolSchema', () => {
   });
 
   it('rejects bad names and GET bodies', () => {
-    expect(mcpToolSchema.safeParse({ ...tool, name: 'GetUser' }).success).toBe(
-      false
-    );
     expect(
-      mcpToolSchema.safeParse({
+      apiManifestToolSchema.safeParse({ ...tool, name: 'GetUser' }).success
+    ).toBe(false);
+    expect(
+      apiManifestToolSchema.safeParse({
         ...tool,
         request: { ...tool.request, body: 'json' },
       }).success

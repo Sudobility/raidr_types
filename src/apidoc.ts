@@ -1,6 +1,6 @@
 /**
  * API documentation: every endpoint raidr found for one API host and the
- * kind of credential it needs. One `ApiDoc` per API host, next to its MCP
+ * kind of credential it needs. One `ApiDoc` per API host, next to its UTCP
  * manifest and skill. raidr_app renders it as a "try it" playground and runs
  * requests through raidr_api's execute proxy.
  *
@@ -9,7 +9,7 @@
  * response it handles as JSON Schemas read from the site's code; raidr_api
  * stores version-2 endpoints as rows of their own.
  */
-import type { HttpMethod, McpSource } from './mcp.js';
+import type { HttpMethod, ApiManifestSource } from './apiManifest.js';
 
 /**
  * What an endpoint needs to answer:
@@ -164,7 +164,7 @@ export interface HeaderSource {
 
 /**
  * @description How the site's code computes a header value, precise enough
- * for an MCP tool to reproduce it (e.g. a request signature).
+ * for an API tool to reproduce it (e.g. a request signature).
  */
 export interface HeaderRecipe {
   /** One line, e.g. `HMAC-SHA256 of method + path + timestamp`. */
@@ -362,7 +362,7 @@ interface ApiDocBase {
   links?: EndpointLink[];
   version: string;
   generatedAt: string;
-  source: McpSource;
+  source: ApiManifestSource;
 }
 
 /** A version-1 doc: flat parameters, top-level response fields. */

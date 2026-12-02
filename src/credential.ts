@@ -9,7 +9,7 @@
  * value without its prefix, or one cookie's value.
  */
 
-/** How a site's token travels; the fields of `ApiUserAuth` and `McpAuth` that matter here. */
+/** How a site's token travels; the fields of `ApiUserAuth` and `ApiManifestAuth` that matter here. */
 export interface CredentialAuth {
   style: 'bearer' | 'header' | 'cookie' | 'none';
   headerName?: string | undefined;

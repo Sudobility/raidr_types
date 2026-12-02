@@ -36,12 +36,12 @@ import type {
   JsonSchemaObject,
   SecurityEvidence,
   SecurityIssueInput,
-  McpAuth,
-  McpManifest,
-  McpSource,
-  McpTool,
-  McpToolRequest,
-  McpUpsertRequest,
+  ApiManifestAuth,
+  ApiManifest,
+  ApiManifestSource,
+  ApiManifestTool,
+  ApiManifestToolRequest,
+  ApiManifestUpsertRequest,
   UtcpAuth,
   UtcpCallTemplate,
   UtcpTool,
@@ -105,7 +105,7 @@ export const originSchema = z
 
 /**
  * Minimal structural check of a tool input schema. `.loose()` keeps every
- * other JSON Schema keyword, because the schema is served to MCP clients
+ * other JSON Schema keyword, because the schema is served to UTCP clients
  * verbatim.
  */
 export const jsonSchemaObjectSchema = z
@@ -122,8 +122,8 @@ export const jsonSchemaObjectSchema = z
   })
   .loose() satisfies z.ZodType<JsonSchemaObject>;
 
-/** `McpAuth`, plus the per-style required field checks. */
-export const mcpAuthSchema = z
+/** `ApiManifestAuth`, plus the per-style required field checks. */
+export const apiManifestAuthSchema = z
   .object({
     style: z.enum(['bearer', 'header', 'cookie', 'query', 'none']),
     credentialType: z.literal('api_key').optional(),
@@ -131,6 +131,26 @@ export const mcpAuthSchema = z
     cookieName: z.string().min(1).optional(),
     queryName: z.string().min(1).optional(),
     tokenPrefix: z.string().optional(),
+    keyUrl: z
+      .string()
+      .url()
+      .refine(
+        (value) => {
+          try {
+            const url = new URL(value);
+            return (
+              (url.protocol === 'https:' || url.protocol === 'http:') &&
+              url.username === '' &&
+              url.password === '' &&
+              url.hash === ''
+            );
+          } catch {
+            return false;
+          }
+        },
+        { message: 'must be an http(s) URL without credentials or hash' }
+      )
+      .optional(),
   })
   .refine((auth) => auth.style !== 'header' || !!auth.headerName, {
     message: 'headerName is required when style is "header"',
@@ -143,7 +163,7 @@ export const mcpAuthSchema = z
   .refine((auth) => auth.style !== 'query' || !!auth.queryName, {
     message: 'queryName is required when style is "query"',
     path: ['queryName'],
-  }) satisfies z.ZodType<McpAuth>;
+  }) satisfies z.ZodType<ApiManifestAuth>;
 
 /** `HttpMethod`. */
 export const httpMethodSchema = z.enum([
@@ -154,8 +174,8 @@ export const httpMethodSchema = z.enum([
   'DELETE',
 ]);
 
-/** `McpToolRequest`: pathTemplate must stay on the host; GET has no body. */
-export const mcpToolRequestSchema = z
+/** `ApiManifestToolRequest`: pathTemplate must stay on the host; GET has no body. */
+export const apiManifestToolRequestSchema = z
   .object({
     method: httpMethodSchema,
     // A path, never a URL: '//host/x' and 'https://host/x' would send the
@@ -189,22 +209,22 @@ export const mcpToolRequestSchema = z
   .refine((request) => request.method !== 'GET' || !request.body, {
     message: 'GET requests cannot carry a body',
     path: ['body'],
-  }) satisfies z.ZodType<McpToolRequest>;
+  }) satisfies z.ZodType<ApiManifestToolRequest>;
 
 /**
- * `McpTool`. Cross-checks the request mapping against `inputSchema`: every
+ * `ApiManifestTool`. Cross-checks the request mapping against `inputSchema`: every
  * path placeholder, query key, header key and body field must be a declared
  * input property, so a tool can never reference a field the client cannot
  * send.
  */
-export const mcpToolSchema = z
+export const apiManifestToolSchema = z
   .object({
     name: z
       .string()
       .regex(TOOL_NAME_RE, 'snake_case, 2-64 chars, letter first'),
     description: z.string().min(1),
     inputSchema: jsonSchemaObjectSchema,
-    request: mcpToolRequestSchema,
+    request: apiManifestToolRequestSchema,
     responseHints: z
       .object({
         contentType: z.string().optional(),
@@ -247,22 +267,22 @@ export const mcpToolSchema = z
     check(Object.keys(tool.request.headers ?? {}), 'headers');
     check(tool.request.bodyFields ?? [], 'bodyFields');
     check(tool.request.bodyArg ? [tool.request.bodyArg] : [], 'bodyArg');
-  }) satisfies z.ZodType<McpTool>;
+  }) satisfies z.ZodType<ApiManifestTool>;
 
-/** `McpSource`. */
-export const mcpSourceSchema = z.object({
+/** `ApiManifestSource`. */
+export const apiManifestSourceSchema = z.object({
   bundleName: z.string().min(1),
   crawlerVersion: z.string().min(1),
   analyzedBy: z.string().optional(),
   capturedAt: z.string().optional(),
-}) satisfies z.ZodType<McpSource>;
+}) satisfies z.ZodType<ApiManifestSource>;
 
 /**
- * `McpManifest`, the rule set shared by raidr_api (on write) and
+ * `ApiManifest`, the rule set shared by raidr_api (on write) and
  * raidr_crawler (`publish --dry-run`). Beyond field shapes it requires that
  * `baseUrl`'s host equals `apiHost` and that tool names are unique.
  */
-export const mcpManifestSchema = z
+export const apiManifestSchema = z
   .object({
     schemaVersion: z.literal(1),
     apiHost: apiHostSchema,
@@ -289,13 +309,13 @@ export const mcpManifestSchema = z
     siteOrigins: z.array(originSchema),
     title: z.string().min(1),
     description: z.string(),
-    auth: mcpAuthSchema,
+    auth: apiManifestAuthSchema,
     staticHeaders: z.record(z.string(), z.string()).optional(),
-    tools: z.array(mcpToolSchema),
+    tools: z.array(apiManifestToolSchema),
     labels: labelsSchema.optional(),
     version: z.string().min(1),
     generatedAt: z.string().min(1),
-    source: mcpSourceSchema,
+    source: apiManifestSourceSchema,
   })
   .superRefine((manifest, ctx) => {
     let host: string | null = null;
@@ -322,12 +342,12 @@ export const mcpManifestSchema = z
       }
       names.add(tool.name);
     });
-  }) satisfies z.ZodType<McpManifest>;
+  }) satisfies z.ZodType<ApiManifest>;
 
-/** Body of `POST /mcps` and `PUT /mcps/:apiHost`. */
-export const mcpUpsertSchema = z.object({
-  manifest: mcpManifestSchema,
-}) satisfies z.ZodType<McpUpsertRequest>;
+/** Body of `POST /manifests` and `PUT /manifests/:apiHost`. */
+export const apiManifestUpsertSchema = z.object({
+  manifest: apiManifestSchema,
+}) satisfies z.ZodType<ApiManifestUpsertRequest>;
 
 // ===========================================================================
 // UTCP manuals (a read projection of a manifest; see raidr_api src/utcp)
@@ -543,8 +563,8 @@ const labelQuerySchema = z
       .filter((l) => LABEL_RE.test(l))
   );
 
-/** `listQuerySchema` plus the optional `label` filter for `GET /mcps`. */
-export const mcpListQuerySchema = listQuerySchema.extend({
+/** `listQuerySchema` plus the optional `label` filter for `GET /manifests`. */
+export const apiManifestListQuerySchema = listQuerySchema.extend({
   label: labelQuerySchema.optional(),
 });
 
@@ -798,7 +818,7 @@ export const securityIssueListQuerySchema = z.object({
 // API documentation
 // =============================================================================
 
-/** A path on the API host, never a URL (same rule as `mcpToolRequestSchema`). */
+/** A path on the API host, never a URL (same rule as `apiManifestToolRequestSchema`). */
 const apiPathSchema = z
   .string()
   .startsWith('/')
@@ -1221,7 +1241,7 @@ const apiDocBaseShape = {
   links: z.array(endpointLinkSchema).max(5000).optional(),
   version: z.string().min(1),
   generatedAt: z.string().min(1),
-  source: mcpSourceSchema,
+  source: apiManifestSourceSchema,
 };
 
 /** Checks both versions share: baseUrl host, unique ids, links, auth coverage. */

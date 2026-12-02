@@ -2,7 +2,7 @@
  * UTCP ("Universal Tool Calling Protocol") manual types.
  *
  * raidr serves one manual per API host, projected from the stored
- * {@link McpManifest} (see raidr_api `src/utcp/project.ts`). A manual describes
+ * {@link ApiManifest} (see raidr_api `src/utcp/project.ts`). A manual describes
  * how to call the upstream API directly; the caller — not raidr — makes the
  * request, so the credential never transits raidr.
  *
@@ -18,7 +18,7 @@
  * by the permissive {@link UtcpCallTemplateBase} so a reader is not misled into
  * thinking raidr produces them.
  */
-import type { JsonSchema } from './mcp.js';
+import type { JsonSchema } from './apiManifest.js';
 
 /**
  * The UTCP library/spec semver this projection targets. Free-form per the spec
@@ -65,7 +65,7 @@ export type UtcpHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Fields shared by every call template. */
 export interface UtcpCallTemplateBase {
-  /** A human name for the template; raidr sets the MCP tool name. */
+  /** A human name for the template; raidr sets the API tool name. */
   name?: string;
   /** Transport discriminator, e.g. `http`, `sse`, `cli`, `websocket`, `mcp`. */
   call_template_type: string;
@@ -104,7 +104,7 @@ export type UtcpCallTemplate = UtcpHttpCallTemplate | UtcpCallTemplateBase;
 
 /** One UTCP tool: a JSON-Schema input/output pair plus how to call it. */
 export interface UtcpTool {
-  /** Convention `provider.tool_name`; raidr uses `<apiHostSlug>.<mcpToolName>`. */
+  /** Convention `provider.tool_name`; raidr uses `<apiHostSlug>.<apiManifestToolName>`. */
   name: string;
   description: string;
   /** Raw JSON Schema of the inputs (an object schema). */

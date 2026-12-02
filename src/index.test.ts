@@ -3,7 +3,7 @@ import {
   errorResponse,
   extractPathParams,
   fillPathTemplate,
-  mcpProxyUrl,
+  utcpProxyUrl,
   paginatedResponse,
   resolveUpstreamUrl,
   successResponse,
@@ -72,8 +72,8 @@ describe('path helpers', () => {
   });
 
   it('builds the proxy url', () => {
-    expect(mcpProxyUrl('https://api.raidr.app/', 'api.example.com')).toBe(
-      'https://api.raidr.app/mcp/api.example.com'
+    expect(utcpProxyUrl('https://api.raidr.app/', 'api.example.com')).toBe(
+      'https://api.raidr.app/utcp/api.example.com'
     );
   });
 });

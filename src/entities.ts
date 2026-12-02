@@ -6,10 +6,10 @@
 
 import type {
   HttpMethod,
-  McpAuthStyle,
-  McpManifest,
-  McpSource,
-} from './mcp.js';
+  ApiManifestAuthStyle,
+  ApiManifest,
+  ApiManifestSource,
+} from './apiManifest.js';
 import type {
   ApiDoc,
   BodyEncoding,
@@ -24,24 +24,36 @@ import type { Usefulness } from './usefulness.js';
 // =============================================================================
 
 /**
- * Row of the `mcps` table. `title`, `description`, `version` and `source` are
+ * Row of the `apiManifests` table. `title`, `description`, `version` and `source` are
  * copies of manifest fields, denormalized so lists need not load the manifest.
  */
-export interface Mcp {
+export interface ApiManifestRecord {
   api_host: string;
-  manifest: McpManifest;
+  manifest: ApiManifest;
   title: string | null;
   description: string | null;
   version: string | null;
-  source: McpSource | null;
-  /** Copy of `manifest.labels`, indexed for `GET /mcps?label=`. */
+  source: ApiManifestSource | null;
+  /** Copy of `manifest.labels`, indexed for `GET /manifests?label=`. */
   labels: string[];
   created_at: Date | null;
   updated_at: Date | null;
 }
 
-/** List row: the manifest is omitted and replaced by its tool count. */
-export type McpSummary = Omit<Mcp, 'manifest'> & { tool_count: number };
+/**
+ * List row: the manifest is omitted and replaced by its tool count and the
+ * few auth fields a client needs to know a host requires the user's own key
+ * and where to get it — without loading the whole manifest.
+ */
+export type ApiManifestSummary = Omit<ApiManifestRecord, 'manifest'> & {
+  tool_count: number;
+  /** `manifest.auth.style`. */
+  auth_style: ApiManifestAuthStyle;
+  /** `manifest.auth.credentialType`: 'api_key' when the user supplies a key. */
+  credential_type: 'api_key' | null;
+  /** `manifest.auth.keyUrl`: where the user obtains the key. */
+  key_url: string | null;
+};
 
 /** Row of the `skills` table: one agent skill (SKILL.md) per API host. */
 export interface Skill {
@@ -63,7 +75,7 @@ export interface Site {
   origin: string;
   title: string | null;
   description: string | null;
-  /** API hosts this site was observed calling; each may have an Mcp row. */
+  /** API hosts this site was observed calling; each may have an ApiManifestRecord row. */
   api_hosts: string[];
   /** What the site is about (`recipes`, `banking`), as lowercase slugs. */
   labels: string[];
@@ -137,7 +149,7 @@ export interface ApiDocRow {
   description: string | null;
   endpoint_count: number;
   version: string | null;
-  source: McpSource | null;
+  source: ApiManifestSource | null;
   created_at: Date | null;
   updated_at: Date | null;
 }
@@ -279,7 +291,7 @@ export interface RouteScoreBreakdown {
 /** How a server's credential is satisfied, and where to sign in when it is not. */
 export interface RouteServerAuth {
   /** The manifest's `auth.style`. */
-  style: McpAuthStyle;
+  style: ApiManifestAuthStyle;
   /** `api_key` when the credential is a user-supplied key, else absent. */
   credentialType?: 'api_key';
   /** True when the caller's supplied credentials meet this server's auth. */
@@ -292,10 +304,10 @@ export interface RouteServerAuth {
 
 /** One tool in the routed bundle. */
 export interface RouteTool {
-  /** `McpTool.name`, unique within its server. */
+  /** `ApiManifestTool.name`, unique within its server. */
   toolName: string;
   description: string;
-  /** `McpToolEvidence.endpointKey` (normalized), when known. */
+  /** `ApiManifestToolEvidence.endpointKey` (normalized), when known. */
   endpointKey?: string;
   usefulness: Usefulness;
   /** Final tool score; absent for a pulled dependency. */
@@ -341,9 +353,9 @@ export type CrawlJobStatus = 'pending' | 'crawling' | 'completed' | 'failed';
 
 /**
  * What a crawl job produces:
- * - `full`: API docs, MCP servers and skills, and the site's page routes.
- * - `api`: API docs, MCP servers and skills only (stored routes are kept).
- * - `routes`: the site's page routes only (stored hosts, docs and MCP servers are kept).
+ * - `full`: API docs, API manifest and skills, and the site's page routes.
+ * - `api`: API docs, API manifest and skills only (stored routes are kept).
+ * - `routes`: the site's page routes only (stored hosts, docs and API manifest are kept).
  * - `audit`: the security audit only (`CrawlJob.audit` is implied). The
  *   worker audits its saved bundle of the site when it has one, else crawls;
  *   nothing else is published.
@@ -361,7 +373,7 @@ export interface CrawlJobResult {
   rendering: string | null;
   pages: number | null;
   scripts: number | null;
-  /** API hosts that got an MCP server and skill from this crawl. */
+  /** API hosts that got an API manifest and skill from this crawl. */
   api_hosts: string[];
   tools: number;
   /** API hosts seen but not published (infrastructure, too few endpoints). */
@@ -484,9 +496,9 @@ export interface CrawlJobCompleteRequest {
 // Request bodies
 // =============================================================================
 
-/** Body for POST /mcps and PUT /mcps/:apiHost. Columns derive from the manifest. */
-export interface McpUpsertRequest {
-  manifest: McpManifest;
+/** Body for POST /manifests and PUT /manifests/:apiHost. Columns derive from the manifest. */
+export interface ApiManifestUpsertRequest {
+  manifest: ApiManifest;
 }
 
 /** Body for PUT /skills/:apiHost. */
@@ -575,13 +587,13 @@ export interface ListQueryParams {
   offset?: number;
 }
 
-/** Query string for `GET /mcps`. */
-export interface McpListQueryParams extends ListQueryParams {
+/** Query string for `GET /manifests`. */
+export interface ApiManifestListQueryParams extends ListQueryParams {
   /** Comma-separated labels; a row matches when it has any of them. */
   label?: string;
 }
 
-/** One entry of `GET /labels`: a label and how many MCP servers carry it. */
+/** One entry of `GET /labels`: a label and how many API manifest carry it. */
 export interface LabelCount {
   label: string;
   count: number;
