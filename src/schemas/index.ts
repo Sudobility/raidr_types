@@ -168,6 +168,16 @@ export const mcpToolRequestSchema = z
       })
       .refine((path) => !path.includes('\\'), {
         message: 'must not contain backslashes',
+      })
+      // A segment that starts with `:` is an Express-style route pattern
+      // (`/cities/:city`), never a real URL: the crawler captured a route
+      // definition, not a callable endpoint, so the tool is dead (the literal
+      // `:city` is sent as-is). UTCP uses `{param}` for path parameters.
+      // A mid-segment colon (a Google custom verb, `/v1/places:searchText`) is
+      // fine — only a leading `:` on a segment is rejected.
+      .refine((path) => !path.split('/').some((seg) => seg.startsWith(':')), {
+        message:
+          'path segment must not be a route placeholder (`/:name`); use `{name}`',
       }),
     query: z.record(z.string(), z.string()).optional(),
     body: z.enum(['json', 'form']).nullable().optional(),

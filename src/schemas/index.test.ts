@@ -150,6 +150,32 @@ describe('mcpToolSchema', () => {
     }
   });
 
+  it('rejects Express-style `/:param` route placeholders but allows custom-verb colons', () => {
+    // Dead tools from a captured route definition (the literal `:city` would
+    // be sent as-is): rejected.
+    for (const pathTemplate of [
+      '/cities/:city',
+      '/cuisine/:param2',
+      '/:slug',
+    ]) {
+      expect(
+        mcpToolSchema.safeParse({
+          ...tool,
+          request: { method: 'GET', pathTemplate },
+          inputSchema: { type: 'object', properties: {} },
+        }).success
+      ).toBe(false);
+    }
+    // A mid-segment colon (Google Places custom verb) stays valid.
+    expect(
+      mcpToolSchema.safeParse({
+        ...tool,
+        request: { method: 'POST', pathTemplate: '/v1/places:searchText' },
+        inputSchema: { type: 'object', properties: {} },
+      }).success
+    ).toBe(true);
+  });
+
   it('rejects bad names and GET bodies', () => {
     expect(mcpToolSchema.safeParse({ ...tool, name: 'GetUser' }).success).toBe(
       false
