@@ -405,7 +405,8 @@ function applyUtcpAuth(
  * and reproduce the request the hosted API manifest would have made.
  *
  * UTCP's HTTP argument routing: `{param}` in the URL ← an input of that name
- * (URL-encoded); the input named by `body_field` is the whole body; inputs in
+ * (URL-encoded); the input named by `body_field` is the whole body, or each
+ * input in `body_fields` is one top-level property of the body; inputs in
  * `header_fields` are headers (header name == input name); every other input is
  * a query parameter (arrays repeat). `${VAR}` in the auth value is replaced with
  * `options.secret` (the caller's own credential).
@@ -427,6 +428,7 @@ export function buildUtcpRequest(
   const http = tool.tool_call_template as UtcpHttpCallTemplate;
   const headerFields = new Set(http.header_fields ?? []);
   const bodyField = http.body_field ?? undefined;
+  const bodyFields = new Set(http.body_fields ?? []);
   const pathParams = new Set(extractPathParams(http.url));
 
   let url: string;
@@ -459,7 +461,12 @@ export function buildUtcpRequest(
   // Every remaining input becomes a query parameter; arrays repeat.
   const pairs: Array<[string, string]> = [];
   for (const [name, value] of Object.entries(args)) {
-    if (pathParams.has(name) || headerFields.has(name) || name === bodyField)
+    if (
+      pathParams.has(name) ||
+      headerFields.has(name) ||
+      bodyFields.has(name) ||
+      name === bodyField
+    )
       continue;
     if (value === undefined || value === null) continue;
     if (Array.isArray(value)) {
@@ -469,15 +476,15 @@ export function buildUtcpRequest(
     }
   }
 
-  // Body: the single body_field input, JSON or form per content_type.
+  const asForm = (http.content_type ?? '').includes('x-www-form-urlencoded');
+
+  // Body. Either one whole-body input (`body_field`), or several named inputs
+  // (`body_fields`) each a top-level property; JSON or form per content_type.
   let body: string | undefined;
   if (bodyField !== undefined) {
     const value = args[bodyField];
     if (value !== undefined && value !== null) {
-      const asForm =
-        (http.content_type ?? '').includes('x-www-form-urlencoded') &&
-        typeof value === 'object';
-      if (asForm) {
+      if (asForm && typeof value === 'object') {
         body = encodePairs(
           Object.entries(value as Record<string, unknown>).map(([k, v]) => [
             k,
@@ -493,6 +500,25 @@ export function buildUtcpRequest(
           http.content_type ?? 'application/json'
         );
       }
+    }
+  } else if (bodyFields.size > 0) {
+    const payload: Record<string, unknown> = {};
+    for (const name of bodyFields) {
+      const value = args[name];
+      if (value !== undefined && value !== null) payload[name] = value;
+    }
+    if (asForm) {
+      body = encodePairs(
+        Object.entries(payload).map(([k, v]) => [k, valueToString(v)])
+      );
+      setHeader(headers, 'Content-Type', 'application/x-www-form-urlencoded');
+    } else {
+      body = JSON.stringify(payload);
+      setHeader(
+        headers,
+        'Content-Type',
+        http.content_type ?? 'application/json'
+      );
     }
   }
 

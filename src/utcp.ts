@@ -82,8 +82,14 @@ export interface UtcpCallTemplateBase {
  * targets exactly:
  * - `{param}` in `url` is filled from a tool input of that name (URL-encoded);
  * - the input named by `body_field` becomes the whole request body;
+ * - inputs listed in `body_fields` each become one top-level property of the
+ *   request body (so a multi-field JSON body is filled from top-level inputs,
+ *   not one wrapper object — easier for a model to populate correctly);
  * - inputs listed in `header_fields` are sent as headers (header name == input name);
  * - every other input becomes a query parameter (query name == input name).
+ *
+ * `body_field` (one whole-body input) and `body_fields` (named body properties)
+ * are mutually exclusive; a template uses at most one.
  */
 export interface UtcpHttpCallTemplate extends UtcpCallTemplateBase {
   call_template_type: 'http';
@@ -95,6 +101,8 @@ export interface UtcpHttpCallTemplate extends UtcpCallTemplateBase {
   headers?: Record<string, string> | null;
   /** Tool input whose value is sent as the whole request body. */
   body_field?: string | null;
+  /** Tool inputs that each become one top-level property of the request body. */
+  body_fields?: string[] | null;
   /** Tool inputs sent as request headers; the header name equals the input name. */
   header_fields?: string[] | null;
 }

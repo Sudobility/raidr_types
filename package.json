@@ -1,6 +1,6 @@
 {
   "name": "@sudobility/raidr_types",
-  "version": "0.1.31",
+  "version": "0.1.32",
   "description": "TypeScript types for the raidr API - MCP manifests, skills and sites",
   "type": "module",
   "main": "./dist/index.js",

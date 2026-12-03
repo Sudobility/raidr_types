@@ -7,10 +7,12 @@ import {
   applyAuth,
   assertSafeUpstream,
   buildUpstreamRequest,
+  buildUtcpRequest,
   isPrivateAddress,
   parseHttpUrl,
   type ApiManifest,
   type ApiManifestTool,
+  type UtcpTool,
 } from './index.js';
 
 const manifest: ApiManifest = {
@@ -281,6 +283,81 @@ describe('buildUpstreamRequest', () => {
     );
     expect(req.headers).not.toHaveProperty('authorization');
     expect(req.headers.Authorization).toBe('Bearer tok');
+  });
+});
+
+describe('buildUtcpRequest', () => {
+  const searchTool: UtcpTool = {
+    name: 'resy.search_venues',
+    description: 'Search venues',
+    inputs: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        geo: { type: 'object' },
+        page: { type: 'integer' },
+      },
+    },
+    outputs: {},
+    tags: [],
+    tool_call_template: {
+      call_template_type: 'http',
+      url: 'https://api.resy.com/3/venuesearch/search',
+      http_method: 'POST',
+      content_type: 'application/json',
+      headers: { Authorization: 'ResyAPI api_key="PUBLIC"' },
+      body_fields: ['query', 'geo', 'page'],
+    },
+  };
+
+  it('sends body_fields as top-level JSON body properties, not query params', () => {
+    const req = buildUtcpRequest(searchTool, {
+      query: 'Chinese',
+      geo: { latitude: 37.7749, longitude: -122.4194, radius: 35420 },
+      page: 1,
+    });
+    expect(req.method).toBe('POST');
+    // No body field leaks into the query string.
+    expect(req.url).toBe('https://api.resy.com/3/venuesearch/search');
+    expect(req.headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(req.body!)).toEqual({
+      query: 'Chinese',
+      geo: { latitude: 37.7749, longitude: -122.4194, radius: 35420 },
+      page: 1,
+    });
+    // The public static header rides along.
+    expect(req.headers.Authorization).toBe('ResyAPI api_key="PUBLIC"');
+  });
+
+  it('omits absent body_fields and routes a non-body input to the query', () => {
+    const tool: UtcpTool = {
+      ...searchTool,
+      tool_call_template: {
+        ...searchTool.tool_call_template,
+        body_fields: ['query', 'geo'],
+      },
+    };
+    const req = buildUtcpRequest(tool, { query: 'ramen', debug: true });
+    expect(JSON.parse(req.body!)).toEqual({ query: 'ramen' }); // geo absent → omitted
+    expect(req.url).toBe(
+      'https://api.resy.com/3/venuesearch/search?debug=true'
+    ); // non-body input → query
+  });
+
+  it('form-encodes body_fields when the content type is form', () => {
+    const tool: UtcpTool = {
+      ...searchTool,
+      tool_call_template: {
+        ...searchTool.tool_call_template,
+        content_type: 'application/x-www-form-urlencoded',
+        body_fields: ['query', 'page'],
+      },
+    };
+    const req = buildUtcpRequest(tool, { query: 'tacos', page: 2 });
+    expect(req.headers['Content-Type']).toBe(
+      'application/x-www-form-urlencoded'
+    );
+    expect(req.body).toBe('query=tacos&page=2');
   });
 });
 
