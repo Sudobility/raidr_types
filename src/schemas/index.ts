@@ -1383,4 +1383,5 @@ export const routeSchema = z.object({
   originHints: z.array(apiHostSchema).max(32).optional(),
   caller: routeCallerAuthSchema.optional(),
   limit: z.number().int().min(1).max(100).optional(),
+  maxServers: z.number().int().min(1).max(100).optional(),
 }) satisfies z.ZodType<RouteRequest>;

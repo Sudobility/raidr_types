@@ -271,6 +271,14 @@ export interface RouteRequest {
   caller?: RouteCallerAuth;
   /** Max ranked tools to return; dependencies pulled by flow expansion do not count. Default server-side. */
   limit?: number;
+  /**
+   * Max servers kept after Stage 1 ranking, before the tool stage (the
+   * `topServers` cut). Default server-side ({@link WEIGHTS.topServers}). Raise
+   * it to let lower-ranked but relevant servers (e.g. the user's in-country
+   * sites, which a locale-blind semantic score can push past the default cut)
+   * survive to where the caller's own filter can keep them.
+   */
+  maxServers?: number;
 }
 
 /** Why a tool is in the bundle: ranked by relevance, or pulled as a runnable dependency. */
