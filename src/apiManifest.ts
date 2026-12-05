@@ -141,6 +141,20 @@ export interface ApiManifestSource {
  * The full description of one API host. Fields are camelCase because this is
  * a document stored whole in a JSONB column, not a database row.
  */
+/** A site's detected locale: content language(s) and served region(s). */
+export interface SiteLocale {
+  /** Content languages, best effort (BCP-47 primary subtags, e.g. `es`, `en`). */
+  languages: string[];
+  /** ISO-3166 alpha-2 regions the site serves; empty means global/unknown. */
+  regions: string[];
+  /**
+   * True when language must not gate relevance: the site advertises several
+   * languages, or its API takes a language parameter, so it serves whatever
+   * language is asked and only its region matters.
+   */
+  languageFlexible: boolean;
+}
+
 export interface ApiManifest {
   /** Always `API_MANIFEST_SCHEMA_VERSION`; the schema rejects anything else. */
   schemaVersion: 1;
@@ -171,6 +185,13 @@ export interface ApiManifest {
    * (`recipes`, `cooking`, `banking`). Lets apps pick servers by intent.
    */
   labels?: string[];
+  /**
+   * The site's locale, detected from its home page and host URL. Language and
+   * region can disagree (a Spanish-language site serving only the US). For
+   * routing, region is the primary signal; language is used only when the site
+   * is not `languageFlexible`.
+   */
+  locale?: SiteLocale;
   /** Crawler-assigned; bumps when the content changes. */
   version: string;
   /** ISO 8601 timestamp. */

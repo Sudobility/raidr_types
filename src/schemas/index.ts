@@ -282,6 +282,13 @@ export const apiManifestSourceSchema = z.object({
  * raidr_crawler (`publish --dry-run`). Beyond field shapes it requires that
  * `baseUrl`'s host equals `apiHost` and that tool names are unique.
  */
+/** A site's detected locale: content languages and served regions. */
+export const siteLocaleSchema = z.object({
+  languages: z.array(z.string().min(2).max(12)).max(30),
+  regions: z.array(z.string().length(2)).max(30),
+  languageFlexible: z.boolean(),
+});
+
 export const apiManifestSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -313,6 +320,7 @@ export const apiManifestSchema = z
     staticHeaders: z.record(z.string(), z.string()).optional(),
     tools: z.array(apiManifestToolSchema),
     labels: labelsSchema.optional(),
+    locale: siteLocaleSchema.optional(),
     version: z.string().min(1),
     generatedAt: z.string().min(1),
     source: apiManifestSourceSchema,
