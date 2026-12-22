@@ -373,6 +373,17 @@ export type CrawlJobStatus = 'pending' | 'crawling' | 'completed' | 'failed';
  */
 export type CrawlJobMode = 'full' | 'api' | 'routes' | 'audit';
 
+export interface CrawlJobFailure {
+  reason:
+    | 'failed_to_load'
+    | 'access_blocked'
+    | 'browser_unavailable'
+    | 'publish_failed'
+    | 'audit_failed'
+    | 'pipeline_failed';
+  browser: 'headless' | 'headed' | null;
+}
+
 /** What a worker reports when a job finishes; stored on the job. */
 export interface CrawlJobResult {
   /** ISO 8601: when the site was actually crawled (the bundle's start time). */
@@ -381,6 +392,8 @@ export interface CrawlJobResult {
   rendering: string | null;
   pages: number | null;
   scripts: number | null;
+  /** Browser and reason for a failed crawl. Null browser means no live navigation. */
+  failure?: CrawlJobFailure;
   /** API hosts that got an API manifest and skill from this crawl. */
   api_hosts: string[];
   tools: number;
@@ -397,14 +410,11 @@ export interface CrawlJob {
   id: string;
   origin: string;
   status: CrawlJobStatus;
-  /** Crawl even though the site was crawled before. */
+  /** Crawl again, including after a prior headed site failure. */
   force: boolean;
   /** What the job produces. */
   mode: CrawlJobMode;
-  /**
-   * Crawl in a visible (headed) Chrome window instead of headless Chromium:
-   * gets past bot checks that block headless browsers. Default false.
-   */
+  /** Crawl in a visible Chrome window. Default false. */
   headed_chrome: boolean;
   /**
    * Run the security audit on this crawl and store its issues with the
@@ -463,10 +473,15 @@ export interface CrawlJobEnqueueRequest {
  * - `queued`: a new job was created.
  * - `already-queued`: a job is `pending` or `crawling` already (`force` upgrades it).
  * - `already-crawled`: the site has `last_crawled_at` and `force` was not set.
+ * - `blocked-after-headed-failure`: the previous headed job is returned with its error.
  */
 export interface CrawlJobEnqueueResult {
   origin: string;
-  outcome: 'queued' | 'already-queued' | 'already-crawled';
+  outcome:
+    | 'queued'
+    | 'already-queued'
+    | 'already-crawled'
+    | 'blocked-after-headed-failure';
   job: CrawlJob | null;
   last_crawled_at: Date | null;
 }

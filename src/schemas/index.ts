@@ -601,6 +601,19 @@ export const crawlJobResultSchema = z.object({
   rendering: z.string().nullable(),
   pages: z.number().int().nullable(),
   scripts: z.number().int().nullable(),
+  failure: z
+    .object({
+      reason: z.enum([
+        'failed_to_load',
+        'access_blocked',
+        'browser_unavailable',
+        'publish_failed',
+        'audit_failed',
+        'pipeline_failed',
+      ]),
+      browser: z.enum(['headless', 'headed']).nullable(),
+    })
+    .optional(),
   api_hosts: z.array(apiHostSchema),
   tools: z.number().int().min(0),
   skipped_hosts: z.number().int().min(0),
